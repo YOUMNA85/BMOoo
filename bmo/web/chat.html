@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BMO - Voice Assistant</title>
+<style>
+  :root {
+    --shell: #2e525c;
+    --shell-edge: #17323a;
+    --screen: #17323a;
+    --mint: #7ee787;
+    --mint-dark: #287c54;
+    --gold: #f5d76e;
+    --gold-edge: #a8792e;
+    --coral: #ef6e6e;
+    --cyan: #5ab5e8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", Tahoma, sans-serif;
+    background-color: #7ec8e3;
+    background-image:
+      repeating-linear-gradient(0deg, rgba(23,50,58,.045) 0 1px, transparent 1px 18px),
+      linear-gradient(160deg, #a8e6a3 0%, #7ec8e3 55%, #5ab5e8 100%);
+    min-height: 100vh; display: flex; justify-content: center; align-items: center;
+    padding: 16px;
+  }
+  .bmo-face {
+    display: block; width: 100%; height: 100%; max-height: none;
+    object-fit: cover; border-radius: 0;
+    transition: transform .2s;
+  }
+  .bmo-face.blinking { transform: scale(1.08) rotate(-3deg); }
+  .screen {
+    width: min(720px, 96vw); min-height: 70vh; max-height: 86vh;
+    background: var(--screen); border: 10px solid var(--shell); border-radius: 28px;
+    box-shadow: 0 8px 0 var(--shell-edge), 0 22px 42px rgba(0,0,0,.3),
+      inset 0 0 0 2px rgba(190,238,227,.12);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .title-bar {
+    background: var(--shell); color: #bfeee3; padding: 10px 16px;
+    min-height: 58px; font-size: 14px; display: flex;
+    justify-content: space-between; align-items: center; gap: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; white-space: nowrap; }
+  .brand-name { color: var(--mint); font-weight: 800; font-size: 18px; }
+  .brand-divider { color: var(--gold); }
+  .voice-controls { display: flex; align-items: center; gap: 9px; }
+  .voice-label { color: #9fd8c9; font-size: 12px; white-space: nowrap; }
+  #voiceSel {
+    margin-left: 6px; border: 2px solid #9fd8c9; border-radius: 7px;
+    background: #d8f3ea; color: #17323a; padding: 5px 8px; font: inherit;
+  }
+  .dot-row { display: flex; gap: 6px; }
+  .dot-row span { width: 13px; height: 13px; border-radius: 50%; box-shadow: inset 0 2px 3px #0004, 0 0 7px currentColor; }
+  .dot-row .r { background: var(--coral); color: var(--coral); }
+  .dot-row .y { background: var(--gold); color: var(--gold); }
+  .dot-row .g { background: #77d777; color: #77d777; }
+  #tryVoice {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 2px solid var(--gold-edge); border-radius: 9px;
+    background: var(--gold); color: #273238; padding: 5px 10px;
+    font: inherit; font-weight: 700; cursor: pointer;
+    box-shadow: 0 4px 0 var(--gold-edge);
+    transition: transform .1s, box-shadow .1s, filter .1s;
+  }
+  #tryVoice:hover { filter: brightness(1.05); transform: translateY(-1px); }
+  #tryVoice:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--gold-edge); }
+  .button-letter {
+    display: grid; place-items: center; width: 23px; height: 23px;
+    border: 2px solid currentColor; border-radius: 50%; font-size: 12px;
+  }
+  .stage {
+    flex: 1; min-height: 0; padding: 0; position: relative;
+    display: flex; align-items: stretch; justify-content: stretch; overflow: hidden;
+  }
+  .stage::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+    background: repeating-linear-gradient(0deg, transparent 0 4px, rgba(10,35,38,.035) 5px);
+  }
+  .status {
+    position: absolute; right: 0; bottom: 0; left: 0; z-index: 1;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 6px 16px; font-size: 14px; color: #ffd76e;
+    background: rgba(18, 36, 42, .78); min-height: 34px; max-height: 42%;
+    overflow-y: auto; overflow-wrap: anywhere;
+    border-top: 1px solid rgba(190,238,227,.22);
+  }
+  #statusText { min-width: 0; flex: 1; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #replayBtn {
+    border: 0; background: transparent; cursor: pointer; font-size: 18px;
+    filter: drop-shadow(0 1px 0 #0008);
+  }
+  .controls {
+    display: flex; align-items: center; gap: 14px; padding: 14px 18px;
+    background: var(--shell); border-top: 2px solid rgba(190,238,227,.14);
+  }
+  #micBtn {
+    position: relative; flex-shrink: 0; width: 62px; height: 62px; border-radius: 50%;
+    border: 4px solid #1e7048; font-size: 23px; cursor: pointer;
+    background: #48b56b; color: #102b31;
+    box-shadow: 0 5px 0 #164d39, inset 0 2px 0 #b6ffd0;
+    transition: background .15s, transform .1s, box-shadow .1s;
+  }
+  #micBtn:hover { transform: translateY(-2px); filter: brightness(1.06); }
+  #micBtn:active { transform: translateY(3px); box-shadow: 0 1px 0 #164d39, inset 0 2px 0 #b6ffd0; }
+  #micBtn.rec { background: var(--coral); border-color: #9b3c42; box-shadow: 0 5px 0 #762f39, inset 0 2px 0 #ffb5a3; }
+  #micBtn.rec:active { box-shadow: 0 1px 0 #762f39, inset 0 2px 0 #ffb5a3; }
+  #micBtn:focus-visible, #sendBtn:focus-visible, #tryVoice:focus-visible, #voiceSel:focus-visible {
+    outline: 3px solid #fff; outline-offset: 3px;
+  }
+  #txt {
+    min-width: 0; flex: 1; height: 58px; border-radius: 12px;
+    border: 3px solid #59a08f; background: #0f1e23;
+    color: #d8f3ea; padding: 12px 15px; font-size: 17px; font-family: inherit;
+    box-shadow: inset 0 4px 8px #0006;
+  }
+  #txt:focus { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  #txt::placeholder { color: #779098; }
+  #sendBtn {
+    display: flex; flex-shrink: 0; align-items: center; gap: 9px;
+    min-width: 104px; height: 58px; justify-content: center;
+    border: 3px solid var(--gold-edge); border-radius: 13px;
+    background: var(--gold); color: #24333a; padding: 0 14px;
+    font-size: 16px; cursor: pointer; font-weight: 800;
+    box-shadow: 0 5px 0 #79572c, inset 0 2px 0 #fff0b0;
+    transition: transform .1s, box-shadow .1s, filter .1s;
+  }
+  #sendBtn:hover { filter: brightness(1.05); transform: translateY(-2px); }
+  #sendBtn:active { transform: translateY(3px); box-shadow: 0 1px 0 #79572c, inset 0 2px 0 #fff0b0; }
+  @media (max-width: 620px) {
+    body { padding: 9px; }
+    .screen { width: 100%; min-height: 78vh; max-height: 90vh; border-width: 7px; border-radius: 22px; }
+    .title-bar { flex-wrap: wrap; padding: 9px 11px; gap: 8px; }
+    .brand { font-size: 12px; }
+    .brand-name { font-size: 16px; }
+    .voice-controls { gap: 6px; }
+      .voice-controls { flex-wrap: wrap; justify-content: flex-end; }
+    .voice-label { font-size: 11px; }
+      #voiceSel, #speechLang { margin-left: 3px; padding: 4px; max-width: 124px; }
+    #tryVoice { padding: 4px 7px; }
+    .dot-row { display: none; }
+    .controls { gap: 9px; padding: 10px; }
+    #micBtn { width: 54px; height: 54px; }
+    #txt { height: 54px; padding: 10px; font-size: 15px; }
+    #sendBtn { min-width: 82px; height: 54px; padding: 0 9px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="screen">
+  <div class="title-bar">
+    <div class="brand"><span class="brand-name">BMO</span><span class="brand-divider">/</span><span>ARCADE MODE</span></div>
+    <div class="voice-controls">
+      <label class="voice-label">Speech:
+        <select id="speechLang">
+          <option value="ar-EG" selected>Arabic</option>
+          <option value="en-US">English</option>
+        </select>
+      </label>
+      <label class="voice-label">Voice:
+        <select id="voiceSel">
+          <option value="salma" selected>Salma (female)</option>
+          <option value="shakir">Shakir (male)</option>
+        </select>
+      </label>
+      <button id="tryVoice" type="button" title="Preview selected voice"><span class="button-letter">B</span><span>Preview</span></button>
+    </div>
+    <div class="dot-row"><span class="r"></span><span class="y"></span><span class="g"></span></div>
+  </div>
+
+  <div class="stage">
+    <img class="bmo-face" id="face" src="/image.png" alt="BMO face">
+    <div class="status" id="status">
+      <span id="statusText">Microphone is off. Click the microphone to record.</span>
+      <button id="replayBtn" type="button" title="Replay last reply" hidden>🔊</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="micBtn" type="button" title="Click to start recording" aria-label="Start recording" aria-pressed="false">🎤</button>
+    <input id="txt" type="text" placeholder="Type a message or speak...">
+    <button id="sendBtn" type="button"><span class="button-letter">A</span><span>Send</span></button>
+  </div>
+</div>
+
+<script>
+const statusEl = document.getElementById('statusText');
+const face = document.getElementById('face');
+const micBtn = document.getElementById('micBtn');
+const txtInput = document.getElementById('txt');
+const sendBtn = document.getElementById('sendBtn');
+const voiceSel = document.getElementById('voiceSel');
+const speechLang = document.getElementById('speechLang');
+const replayBtn = document.getElementById('replayBtn');
+
+document.getElementById('tryVoice').onclick = () => {
+  playReply('/voice/' + voiceSel.value);
+};
+
+let recognizer = null;
+let recording = false;
+let startingRecording = false;
+let finalTranscript = '';
+let recognitionError = '';
+let currentAudio = null;
+let pendingRequest = null;
+let responseVersion = 0;
+let lastReplyAudio = null;
+const conversationHistory = [];
+
+function faceReact(on) { face.classList.toggle('blinking', on); }
+
+function playReply(audioUrl, visibleReply = null) {
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio.currentTime = 0;
+  }
+  const audio = new Audio(audioUrl);
+  currentAudio = audio;
+  audio.onplay = () => { statusEl.textContent = visibleReply || 'BMO is speaking...'; };
+  audio.onended = () => {
+    if (currentAudio === audio) currentAudio = null;
+    faceReact(false);
+    statusEl.textContent = visibleReply || 'Ready. You can speak or type.';
+  };
+  audio.play().catch(() => {
+    if (currentAudio === audio) currentAudio = null;
+    statusEl.textContent = visibleReply || 'Playback was blocked. Click the speaker button to play.';
+  });
+}
+
+replayBtn.onclick = () => { if (lastReplyAudio) playReply(lastReplyAudio); };
+
+function interruptBmo() {
+  responseVersion += 1;
+  if (pendingRequest) {
+    pendingRequest.abort();
+    pendingRequest = null;
+  }
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio.currentTime = 0;
+    currentAudio = null;
+  }
+}
+
+function isLimitError(message) {
+  return /limit is reached|429|quota|rate.?limit|resource_exhausted/i.test(message || '');
+}
+
+// ---------- Main chat: BMO's real brain (Gemini) answers everything ----------
+// Every reply comes from the AI model. There are NO pre-written replies here.
+async function chat(text) {
+  interruptBmo();
+  const version = responseVersion;
+  const controller = new AbortController();
+  pendingRequest = controller;
+  const history = conversationHistory.slice(-10);
+  statusEl.textContent = 'BMO is thinking...';
+
+  let reply = null;
+  try {
+    const r = await fetch('/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, voice: false, history }),
+      signal: controller.signal,
+    });
+    if (!r.ok) {
+      let detail = '';
+      try { detail = (await r.json()).error || ''; } catch (_) {}
+      throw new Error(detail || 'server said no');
+    }
+    const result = await r.json();
+    reply = result.reply || '...';
+  } catch (e) {
+    if (e.name === 'AbortError' || version !== responseVersion) return;
+    pendingRequest = null;
+    statusEl.textContent = isLimitError(e.message)
+      ? 'Limit is reached.'
+      : "I'm temporarily unavailable. Please try again later.";
+    return;
+  }
+
+  if (version !== responseVersion) return;
+  conversationHistory.push({ role: 'user', content: text }, { role: 'model', content: reply });
+  if (conversationHistory.length > 20) conversationHistory.splice(0, conversationHistory.length - 20);
+  statusEl.textContent = reply;
+
+  try {
+    const r = await fetch('/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: reply, voice_name: voiceSel.value }),
+      signal: controller.signal,
+    });
+    if (!r.ok) throw new Error('TTS request failed');
+    const audioUrl = URL.createObjectURL(await r.blob());
+    if (version !== responseVersion) return;
+    if (pendingRequest === controller) pendingRequest = null;
+    lastReplyAudio = audioUrl;
+    replayBtn.hidden = false;
+    playReply(audioUrl, reply);
+  } catch (e) {
+    if (e.name === 'AbortError' || version !== responseVersion) return;
+    if (pendingRequest === controller) pendingRequest = null;
+    statusEl.textContent = reply;
+  }
+}
+
+// ---------- Text input ----------
+function send() {
+  const t = txtInput.value.trim();
+  if (!t) return;
+  txtInput.value = '';
+  chat(t);
+}
+sendBtn.onclick = send;
+txtInput.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+
+function setRecordingState(active) {
+  recording = active;
+  micBtn.classList.toggle('rec', active);
+  micBtn.setAttribute('aria-pressed', String(active));
+  micBtn.textContent = active ? '⏹' : '🎤';
+  micBtn.title = active ? 'Click to stop recording' : 'Click to start recording';
+  micBtn.setAttribute('aria-label', active ? 'Stop recording' : 'Start recording');
+}
+
+function toggleRecording() {
+  if (recording) {
+    statusEl.textContent = 'Finishing your speech...';
+    recognizer?.stop();
+    return;
+  }
+  if (startingRecording) return;
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    statusEl.textContent = 'Speech recognition requires Chrome or Edge on localhost or HTTPS.';
+    return;
+  }
+
+  startingRecording = true;
+  interruptBmo();
+  finalTranscript = '';
+  recognitionError = '';
+  txtInput.value = '';
+  statusEl.textContent = 'Connecting to the microphone...';
+  recognizer = new SpeechRecognition();
+  recognizer.lang = speechLang.value;
+  recognizer.continuous = false;
+  recognizer.interimResults = true;
+  recognizer.onstart = () => {
+    startingRecording = false;
+    setRecordingState(true);
+    statusEl.textContent = 'Listening. Speak now...';
+  };
+  recognizer.onresult = event => {
+    let interimTranscript = '';
+    for (let index = event.resultIndex; index < event.results.length; index += 1) {
+      const transcript = event.results[index][0].transcript;
+      if (event.results[index].isFinal) finalTranscript += transcript;
+      else interimTranscript += transcript;
+    }
+    txtInput.value = (finalTranscript + interimTranscript).trim();
+    if (txtInput.value) statusEl.textContent = 'I hear you...';
+  };
+  recognizer.onerror = event => {
+    recognitionError = event.error;
+    if (event.error === 'aborted') return;
+    startingRecording = false;
+    setRecordingState(false);
+    statusEl.textContent = event.error === 'not-allowed'
+      ? 'Allow microphone access in your browser.'
+      : 'Speech recognition failed. Try again or type your message.';
+  };
+  recognizer.onend = () => {
+    startingRecording = false;
+    setRecordingState(false);
+    const transcript = (finalTranscript || txtInput.value).trim();
+    if (transcript) {
+      txtInput.value = transcript;
+      send();
+    } else if (recognitionError !== 'not-allowed' && recognitionError !== 'network') {
+      statusEl.textContent = 'No speech detected. Click the microphone to try again.';
+    }
+  };
+
+  try {
+    recognizer.start();
+  } catch {
+    startingRecording = false;
+    setRecordingState(false);
+    statusEl.textContent = 'Could not start speech recognition. Try again.';
+  } finally {
+    if (!recording) startingRecording = false;
+  }
+}
+
+micBtn.onclick = toggleRecording;
+</script>
+</body>
+</html>

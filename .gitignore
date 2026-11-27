@@ -1,0 +1,14 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Env / secrets
+.env
+
+# Generated audio
+server/audio/
+
+# IDE
+.vscode/
+.idea/

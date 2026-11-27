@@ -1,0 +1,21 @@
+# BMO voice assistant - Python server dependencies
+# Python 3.9 - 3.13 recommended (3.14 works)
+
+flask>=3.0.0
+flask-cors>=4.0.0
+
+# Gemini API client (official Google library).
+# NOTE: Google recommends migrating to `google-genai` in the future,
+# but `google-generativeai` still works today.
+google-generativeai>=0.8.3
+
+# TTS: default engine (Google Translate speech)
+gtts>=2.5.3
+# TTS: nicer Egyptian neural voices (used when TTS_ENGINE=edge-tts)
+edge-tts>=7.0.0
+# edge-tts needs a websocket client for its streaming API
+websocket-client>=1.6.0
+imageio-ffmpeg>=0.5.1
+
+# imageio-ffmpeg provides a bundled ffmpeg fallback when the system binary
+# is not available on PATH.
